@@ -3,7 +3,8 @@
   "version": "1.4.1",
   "description": "Computes complexity in TypeScript / JavaScript files.",
   "scripts": {
-    "build": "tsc",
+    "build": "tsdown",
+    "check": "tsc --noEmit",
     "test": "vitest",
     "coverage": "vitest run --coverage"
   },
@@ -29,6 +30,19 @@
   "peerDependencies": {
     "typescript": "^7.1.2"
   },
-  "main": "lib/index.js",
-  "types": "lib/index.d.ts"
+  "main": "lib/index.cjs",
+  "module": "lib/index.mjs",
+  "types": "lib/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/index.d.mts",
+        "default": "./lib/index.mjs"
+      },
+      "require": {
+        "types": "./lib/index.d.cts",
+        "default": "./lib/index.cjs"
+      }
+    }
+  }
 }

@@ -1,10 +1,14 @@
 export {
   MetricsConfiguration,
-  IMetricsConfiguration,
+  type IMetricsConfiguration,
 } from "./MetricsConfiguration";
-export { CollectorType, MetricsModel, IMetricsModel } from "./MetricsModel";
+export {
+  type CollectorType,
+  MetricsModel,
+  type IMetricsModel,
+} from "./MetricsModel";
 export {
   MetricsParser,
-  IMetricsParser,
-  IMetricsParseResult,
+  type IMetricsParser,
+  type IMetricsParseResult,
 } from "./MetricsParser";
