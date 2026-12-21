@@ -1,5 +1,15 @@
 import { readFileSync } from "fs";
-import * as ts from "typescript";
+import { API } from "typescript/sync";
+import {
+  type BinaryExpression,
+  type CallExpression,
+  type Identifier,
+  type IfStatement,
+  type Node,
+  type ScriptTarget,
+  type SourceFile,
+  SyntaxKind,
+} from "typescript/ast";
 
 import { MetricsModel, IMetricsModel, CollectorType } from "./MetricsModel";
 import { IMetricsConfiguration } from "./MetricsConfiguration";
@@ -17,13 +27,13 @@ export interface IMetricsParser {
   getMetrics(
     fileName: string,
     configuration: IMetricsConfiguration,
-    target: ts.ScriptTarget
+    target?: ScriptTarget
   ): IMetricsParseResult;
   getMetricsFromText(
     fileName: string,
     content: string,
     configuration: IMetricsConfiguration,
-    target: ts.ScriptTarget
+    target?: ScriptTarget
   ): IMetricsParseResult;
 }
 
@@ -31,7 +41,7 @@ export class MetricsParserImpl implements IMetricsParser {
   public getMetrics(
     fileName: string,
     configuration: IMetricsConfiguration,
-    target: ts.ScriptTarget
+    target?: ScriptTarget
   ): IMetricsParseResult {
     const content = readFileSync(fileName);
     return this.getMetricsFromText(
@@ -46,20 +56,25 @@ export class MetricsParserImpl implements IMetricsParser {
     fileName: string,
     content: string,
     configuration: IMetricsConfiguration,
-    target: ts.ScriptTarget
+    _target?: ScriptTarget
   ): IMetricsParseResult {
-    let sourceFile: ts.SourceFile = ts.createSourceFile(
-      fileName,
-      content,
-      target,
-      true
-    );
-    let metricsVisitor: MetricsVisitor = new MetricsVisitor(sourceFile);
-    let MetricsModel: MetricsModel = new TreeWalker(
-      metricsVisitor,
-      configuration
-    ).walk(sourceFile);
-    return { file: fileName, metrics: MetricsModel };
+    const api = new API();
+    try {
+      const retained = api.createSourceFile(fileName, content);
+      try {
+        const sourceFile = retained.sourceFile;
+        const metricsVisitor = new MetricsVisitor(sourceFile);
+        const metricsModel = new TreeWalker(
+          metricsVisitor,
+          configuration
+        ).walk(sourceFile);
+        return { file: fileName, metrics: metricsModel };
+      } finally {
+        retained.dispose();
+      }
+    } finally {
+      api.close();
+    }
   }
 }
 export let MetricsParser: IMetricsParser = new MetricsParserImpl();
@@ -67,7 +82,7 @@ export let MetricsParser: IMetricsParser = new MetricsParserImpl();
 export interface IMetricsVisitor {
   currentModel: IMetricsModel;
   visit(
-    node: ts.Node,
+    node: Node,
     complexity: number,
     description: string,
     visible?: boolean
@@ -75,26 +90,27 @@ export interface IMetricsVisitor {
 }
 
 class MetricsVisitor implements IMetricsVisitor {
-  sourceFile: ts.SourceFile;
+  sourceFile: SourceFile;
   public currentModel: MetricsModel;
-  constructor(sourceFile: ts.SourceFile) {
+  constructor(sourceFile: SourceFile) {
     this.sourceFile = sourceFile;
   }
   visit(
-    node: ts.Node,
+    node: Node,
     complexity: number,
     description: string,
     visible?: boolean
   ): MetricsModel {
+    const start = node.getStart(this.sourceFile);
     let { line, character } = this.sourceFile.getLineAndCharacterOfPosition(
-      node.getStart()
+      start
     );
     const collectorType: CollectorType =
-      node.kind === ts.SyntaxKind.ClassDeclaration ? "MAX" : "SUM";
+      node.kind === SyntaxKind.ClassDeclaration ? "MAX" : "SUM";
     let result: MetricsModel = new MetricsModel(
-      node.getStart(),
+      start,
       node.getEnd(),
-      node.getText(),
+      node.getText(this.sourceFile),
       line + 1,
       character + 1,
       complexity,
@@ -117,7 +133,7 @@ export class TreeWalker {
     this.configuration = configuration;
   }
 
-  protected visitNode(node: ts.Node, parent: MetricsModel) {
+  protected visitNode(node: Node, parent: MetricsModel) {
     this.visitor.currentModel = parent;
     let generatedLens: MetricsModel = this.getLens(node);
     if (
@@ -134,10 +150,10 @@ export class TreeWalker {
     this.walkChildren(node, updatedParent);
   }
 
-  protected getLens(node: ts.Node): MetricsModel {
+  protected getLens(node: Node): MetricsModel {
     let generatedLens: MetricsModel;
     switch (node.kind) {
-      case ts.SyntaxKind.AnyKeyword:
+      case SyntaxKind.AnyKeyword:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.AnyKeyword,
@@ -145,7 +161,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ArrayBindingPattern:
+      case SyntaxKind.ArrayBindingPattern:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ArrayBindingPattern,
@@ -153,7 +169,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ArrayLiteralExpression:
+      case SyntaxKind.ArrayLiteralExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ArrayLiteralExpression,
@@ -161,7 +177,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ArrowFunction:
+      case SyntaxKind.ArrowFunction:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ArrowFunction,
@@ -170,14 +186,14 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.BinaryExpression:
-        let binaryExpression = <ts.BinaryExpression>node;
+      case SyntaxKind.BinaryExpression:
+        let binaryExpression = <BinaryExpression>node;
         if (
           binaryExpression.operatorToken.kind ==
-            ts.SyntaxKind.AmpersandAmpersandToken ||
-          binaryExpression.operatorToken.kind == ts.SyntaxKind.AmpersandToken ||
-          binaryExpression.operatorToken.kind == ts.SyntaxKind.BarBarToken ||
-          binaryExpression.operatorToken.kind == ts.SyntaxKind.BarToken
+            SyntaxKind.AmpersandAmpersandToken ||
+          binaryExpression.operatorToken.kind == SyntaxKind.AmpersandToken ||
+          binaryExpression.operatorToken.kind == SyntaxKind.BarBarToken ||
+          binaryExpression.operatorToken.kind == SyntaxKind.BarToken
         ) {
           generatedLens = this.visitor.visit(
             node,
@@ -187,7 +203,7 @@ export class TreeWalker {
         }
         break;
 
-      case ts.SyntaxKind.BindingElement:
+      case SyntaxKind.BindingElement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.BindingElement,
@@ -195,7 +211,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.Block:
+      case SyntaxKind.Block:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Block,
@@ -203,7 +219,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.BreakStatement:
+      case SyntaxKind.BreakStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.BreakStatement,
@@ -211,8 +227,8 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.CallExpression:
-        const callExpression = node as ts.CallExpression;
+      case SyntaxKind.CallExpression:
+        const callExpression = node as CallExpression;
         const expression = callExpression.expression;
         generatedLens = this.visitor.visit(
           node,
@@ -222,9 +238,9 @@ export class TreeWalker {
         if (
           generatedLens &&
           expression &&
-          expression.kind == ts.SyntaxKind.Identifier
+          expression.kind == SyntaxKind.Identifier
         ) {
-          const functionName = (expression as ts.Identifier).escapedText;
+          const functionName = (expression as Identifier).text;
           const ignoredFunctionNames =
             this.configuration.IgnoredFunctionNames || [];
           if (ignoredFunctionNames.includes(functionName)) {
@@ -237,7 +253,7 @@ export class TreeWalker {
         }
         break;
 
-      case ts.SyntaxKind.CallSignature:
+      case SyntaxKind.CallSignature:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CallSignature,
@@ -245,7 +261,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.CaseClause:
+      case SyntaxKind.CaseClause:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CaseClause,
@@ -253,7 +269,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ClassDeclaration:
+      case SyntaxKind.ClassDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ClassDeclaration,
@@ -262,7 +278,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.CatchClause:
+      case SyntaxKind.CatchClause:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CatchClause,
@@ -270,7 +286,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ConditionalExpression:
+      case SyntaxKind.ConditionalExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ConditionalExpression,
@@ -278,7 +294,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.Constructor:
+      case SyntaxKind.Constructor:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Constructor,
@@ -287,7 +303,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ConstructorType:
+      case SyntaxKind.ConstructorType:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ConstructorType,
@@ -295,7 +311,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ContinueStatement:
+      case SyntaxKind.ContinueStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ContinueStatement,
@@ -303,7 +319,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.DebuggerStatement:
+      case SyntaxKind.DebuggerStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DebuggerStatement,
@@ -311,7 +327,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.DefaultClause:
+      case SyntaxKind.DefaultClause:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DefaultClause,
@@ -319,7 +335,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.DoStatement:
+      case SyntaxKind.DoStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DoStatement,
@@ -327,7 +343,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ElementAccessExpression:
+      case SyntaxKind.ElementAccessExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ElementAccessExpression,
@@ -335,7 +351,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.EnumDeclaration:
+      case SyntaxKind.EnumDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.EnumDeclaration,
@@ -344,7 +360,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ExportAssignment:
+      case SyntaxKind.ExportAssignment:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ExportAssignment,
@@ -352,7 +368,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ExpressionStatement:
+      case SyntaxKind.ExpressionStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ExpressionStatement,
@@ -360,7 +376,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ForStatement:
+      case SyntaxKind.ForStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForStatement,
@@ -368,7 +384,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ForInStatement:
+      case SyntaxKind.ForInStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForInStatement,
@@ -376,7 +392,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ForOfStatement:
+      case SyntaxKind.ForOfStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForOfStatement,
@@ -384,7 +400,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.FunctionDeclaration:
+      case SyntaxKind.FunctionDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.FunctionDeclaration,
@@ -393,7 +409,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.FunctionExpression:
+      case SyntaxKind.FunctionExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.FunctionExpression,
@@ -402,7 +418,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.FunctionType:
+      case SyntaxKind.FunctionType:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.FunctionType,
@@ -410,7 +426,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.GetAccessor:
+      case SyntaxKind.GetAccessor:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.GetAccessor,
@@ -419,7 +435,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.Identifier:
+      case SyntaxKind.Identifier:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Identifier,
@@ -427,8 +443,8 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.IfStatement:
-        let ifNode = <ts.IfStatement>node;
+      case SyntaxKind.IfStatement:
+        let ifNode = <IfStatement>node;
         if (ifNode.elseStatement) {
           generatedLens = this.visitor.visit(
             ifNode,
@@ -444,7 +460,7 @@ export class TreeWalker {
         }
         break;
 
-      case ts.SyntaxKind.ImportDeclaration:
+      case SyntaxKind.ImportDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ImportDeclaration,
@@ -452,7 +468,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ImportEqualsDeclaration:
+      case SyntaxKind.ImportEqualsDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ImportEqualsDeclaration,
@@ -460,7 +476,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.IndexSignature:
+      case SyntaxKind.IndexSignature:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.IndexSignature,
@@ -468,7 +484,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.InterfaceDeclaration:
+      case SyntaxKind.InterfaceDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.InterfaceDeclaration,
@@ -476,7 +492,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.JsxElement:
+      case SyntaxKind.JsxElement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.JsxElement,
@@ -484,7 +500,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.JsxSelfClosingElement:
+      case SyntaxKind.JsxSelfClosingElement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.JsxSelfClosingElement,
@@ -492,7 +508,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.LabeledStatement:
+      case SyntaxKind.LabeledStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.LabeledStatement,
@@ -500,7 +516,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.MethodDeclaration:
+      case SyntaxKind.MethodDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.MethodDeclaration,
@@ -509,7 +525,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.MethodSignature:
+      case SyntaxKind.MethodSignature:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.MethodSignature,
@@ -517,7 +533,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ModuleDeclaration:
+      case SyntaxKind.ModuleDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ModuleDeclaration,
@@ -525,7 +541,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.NamedImports:
+      case SyntaxKind.NamedImports:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NamedImports,
@@ -533,7 +549,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.NamespaceImport:
+      case SyntaxKind.NamespaceImport:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NamespaceImport,
@@ -541,7 +557,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.NewExpression:
+      case SyntaxKind.NewExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NewExpression,
@@ -549,7 +565,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ObjectBindingPattern:
+      case SyntaxKind.ObjectBindingPattern:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ObjectBindingPattern,
@@ -557,7 +573,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ObjectLiteralExpression:
+      case SyntaxKind.ObjectLiteralExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ObjectLiteralExpression,
@@ -565,7 +581,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.Parameter:
+      case SyntaxKind.Parameter:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Parameter,
@@ -573,7 +589,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PostfixUnaryExpression:
+      case SyntaxKind.PostfixUnaryExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PostfixUnaryExpression,
@@ -581,7 +597,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PrefixUnaryExpression:
+      case SyntaxKind.PrefixUnaryExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PrefixUnaryExpression,
@@ -589,7 +605,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PropertyAccessExpression:
+      case SyntaxKind.PropertyAccessExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyAccessExpression,
@@ -597,7 +613,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PropertyAssignment:
+      case SyntaxKind.PropertyAssignment:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyAssignment,
@@ -605,7 +621,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PropertyDeclaration:
+      case SyntaxKind.PropertyDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyDeclaration,
@@ -613,7 +629,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.PropertySignature:
+      case SyntaxKind.PropertySignature:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertySignature,
@@ -621,7 +637,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.RegularExpressionLiteral:
+      case SyntaxKind.RegularExpressionLiteral:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.RegularExpressionLiteral,
@@ -629,7 +645,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ReturnStatement:
+      case SyntaxKind.ReturnStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ReturnStatement,
@@ -637,7 +653,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.SetAccessor:
+      case SyntaxKind.SetAccessor:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.SetAccessor,
@@ -646,7 +662,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.SourceFile:
+      case SyntaxKind.SourceFile:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.SourceFile,
@@ -654,7 +670,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.StringLiteral:
+      case SyntaxKind.StringLiteral:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.StringLiteral,
@@ -662,7 +678,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.SwitchStatement:
+      case SyntaxKind.SwitchStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.SwitchStatement,
@@ -670,7 +686,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.TemplateExpression:
+      case SyntaxKind.TemplateExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TemplateExpression,
@@ -678,7 +694,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.ThrowStatement:
+      case SyntaxKind.ThrowStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ThrowStatement,
@@ -686,7 +702,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.TryStatement:
+      case SyntaxKind.TryStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TryStatement,
@@ -694,7 +710,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.TypeAssertionExpression:
+      case SyntaxKind.TypeAssertionExpression:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeAssertionExpression,
@@ -702,7 +718,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.TypeLiteral:
+      case SyntaxKind.TypeLiteral:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeLiteral,
@@ -710,7 +726,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.TypeReference:
+      case SyntaxKind.TypeReference:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeReference,
@@ -718,7 +734,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.VariableDeclaration:
+      case SyntaxKind.VariableDeclaration:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.VariableDeclaration,
@@ -726,7 +742,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.VariableStatement:
+      case SyntaxKind.VariableStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.VariableStatement,
@@ -734,7 +750,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.WhileStatement:
+      case SyntaxKind.WhileStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.WhileStatement,
@@ -742,7 +758,7 @@ export class TreeWalker {
         );
         break;
 
-      case ts.SyntaxKind.WithStatement:
+      case SyntaxKind.WithStatement:
         generatedLens = this.visitor.visit(
           node,
           this.configuration.WithStatement,
@@ -756,14 +772,14 @@ export class TreeWalker {
     return generatedLens;
   }
 
-  public walk(node: ts.Node): MetricsModel {
-    let { line, character } = node
-      .getSourceFile()
-      .getLineAndCharacterOfPosition(node.getStart());
+  public walk(node: Node): MetricsModel {
+    const sourceFile = node.getSourceFile();
+    const start = node.getStart(sourceFile);
+    let { line, character } = sourceFile.getLineAndCharacterOfPosition(start);
     let result: MetricsModel = new MetricsModel(
-      node.getStart(),
+      start,
       node.getEnd(),
-      node.getText(),
+      node.getText(sourceFile),
       line + 1,
       character + 1,
       0,
@@ -776,8 +792,8 @@ export class TreeWalker {
     return result;
   }
 
-  protected walkChildren(node: ts.Node, parent: MetricsModel) {
-    ts.forEachChild(node, (child) => {
+  protected walkChildren(node: Node, parent: MetricsModel) {
+    node.forEachChild((child) => {
       this.visitNode(child, parent);
     });
   }

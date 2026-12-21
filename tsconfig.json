@@ -1,15 +1,16 @@
 {
   "compilerOptions": {
-    "target": "es5",
-    "moduleResolution": "node",
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "outDir": "./lib",
     "sourceMap": true,
     "declaration": true,
-    "rootDir": "src"
+    "rootDir": "src",
+    "types": ["node"],
+    "strict": false,
+    "skipLibCheck": true
   },
   "include": ["src"],
-  "exclude": [
-    "node_modules",
-    "lib",
-  ]
+  "exclude": ["node_modules", "lib"]
 }
