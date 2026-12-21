@@ -28,7 +28,7 @@ describe("MetricsParser", () => {
       "test.spec.ts",
       src,
       { ...MetricsConfiguration },
-      99
+      99,
     );
 
     expect(result.metrics.getCollectedComplexity()).toBe(9);
@@ -39,7 +39,7 @@ describe("MetricsParser", () => {
       "test.spec.ts",
       src,
       { ...MetricsConfiguration, IgnoredFunctionNames: [""] },
-      99
+      99,
     );
 
     expect(result.metrics.getCollectedComplexity()).toBe(9);
@@ -50,7 +50,7 @@ describe("MetricsParser", () => {
       "test.spec.ts",
       src,
       { ...MetricsConfiguration, IgnoredFunctionNames: null },
-      99
+      99,
     );
     expect(withNullConfig.metrics.getCollectedComplexity()).toBe(9);
   });
@@ -60,7 +60,7 @@ describe("MetricsParser", () => {
       "test.spec.ts",
       src,
       { ...MetricsConfiguration, IgnoredFunctionNames: ["describe"] },
-      99
+      99,
     );
     expect(withDescribeExcluded.metrics.getCollectedComplexity()).toBe(8);
   });
@@ -70,7 +70,7 @@ describe("MetricsParser", () => {
       "test.spec.ts",
       src,
       { ...MetricsConfiguration, IgnoredFunctionNames: ["describe", "it"] },
-      99
+      99,
     );
     expect(withDescribeExcluded.metrics.getCollectedComplexity()).toBe(7);
   });

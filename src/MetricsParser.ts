@@ -12,10 +12,7 @@ import {
 } from "typescript/ast";
 
 import { MetricsModel, IMetricsModel, CollectorType } from "./MetricsModel";
-import {
-  IMetricsConfiguration,
-  MetricsConfiguration,
-} from "./MetricsConfiguration";
+import { IMetricsConfiguration, MetricsConfiguration } from "./MetricsConfiguration";
 
 interface CodeMetricsTsExpression {
   __code_metrics_ignore?: boolean;
@@ -30,13 +27,13 @@ export interface IMetricsParser {
   getMetrics(
     fileName: string,
     configuration: IMetricsConfiguration,
-    target?: ScriptTarget
+    target?: ScriptTarget,
   ): IMetricsParseResult;
   getMetricsFromText(
     fileName: string,
     content: string,
     configuration: IMetricsConfiguration,
-    target?: ScriptTarget
+    target?: ScriptTarget,
   ): IMetricsParseResult;
 }
 
@@ -44,22 +41,17 @@ export class MetricsParserImpl implements IMetricsParser {
   public getMetrics(
     fileName: string,
     configuration: IMetricsConfiguration,
-    target?: ScriptTarget
+    target?: ScriptTarget,
   ): IMetricsParseResult {
     const content = readFileSync(fileName);
-    return this.getMetricsFromText(
-      fileName,
-      content.toString(),
-      configuration,
-      target
-    );
+    return this.getMetricsFromText(fileName, content.toString(), configuration, target);
   }
 
   public getMetricsFromText(
     fileName: string,
     content: string,
     configuration: IMetricsConfiguration,
-    _target?: ScriptTarget
+    _target?: ScriptTarget,
   ): IMetricsParseResult {
     const api = new API();
     try {
@@ -67,10 +59,7 @@ export class MetricsParserImpl implements IMetricsParser {
       try {
         const sourceFile = retained.sourceFile;
         const metricsVisitor = new MetricsVisitor(sourceFile);
-        const metricsModel = new TreeWalker(
-          metricsVisitor,
-          configuration
-        ).walk(sourceFile);
+        const metricsModel = new TreeWalker(metricsVisitor, configuration).walk(sourceFile);
         return { file: fileName, metrics: metricsModel };
       } finally {
         retained.dispose();
@@ -84,12 +73,7 @@ export let MetricsParser: IMetricsParser = new MetricsParserImpl();
 
 export interface IMetricsVisitor {
   currentModel: IMetricsModel;
-  visit(
-    node: Node,
-    complexity: number,
-    description: string,
-    visible?: boolean
-  ): MetricsModel;
+  visit(node: Node, complexity: number, description: string, visible?: boolean): MetricsModel;
 }
 
 class MetricsVisitor implements IMetricsVisitor {
@@ -102,14 +86,11 @@ class MetricsVisitor implements IMetricsVisitor {
     node: Node,
     complexity: number,
     description: string,
-    visible: boolean = false
+    visible: boolean = false,
   ): MetricsModel {
     const start = node.getStart(this.sourceFile);
-    let { line, character } = this.sourceFile.getLineAndCharacterOfPosition(
-      start
-    );
-    const collectorType: CollectorType =
-      node.kind === SyntaxKind.ClassDeclaration ? "MAX" : "SUM";
+    let { line, character } = this.sourceFile.getLineAndCharacterOfPosition(start);
+    const collectorType: CollectorType = node.kind === SyntaxKind.ClassDeclaration ? "MAX" : "SUM";
     let result: MetricsModel = new MetricsModel(
       start,
       node.getEnd(),
@@ -120,17 +101,14 @@ class MetricsVisitor implements IMetricsVisitor {
       description,
       true,
       visible,
-      collectorType
+      collectorType,
     );
     this.currentModel.children.push(result);
     return result;
   }
 }
 
-type ResolvedMetricsConfiguration = Omit<
-  typeof MetricsConfiguration,
-  "IgnoredFunctionNames"
-> & {
+type ResolvedMetricsConfiguration = Omit<typeof MetricsConfiguration, "IgnoredFunctionNames"> & {
   IgnoredFunctionNames?: string[] | null;
 };
 
@@ -146,10 +124,7 @@ export class TreeWalker {
   protected visitNode(node: Node, parent: MetricsModel) {
     this.visitor.currentModel = parent;
     let generatedLens = this.getLens(node);
-    if (
-      generatedLens &&
-      (node as CodeMetricsTsExpression).__code_metrics_ignore
-    ) {
+    if (generatedLens && (node as CodeMetricsTsExpression).__code_metrics_ignore) {
       generatedLens.complexity = 0;
     }
     let updatedParent = parent;
@@ -167,7 +142,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.AnyKeyword,
-          this.configuration.AnyKeywordDescription
+          this.configuration.AnyKeywordDescription,
         );
         break;
 
@@ -175,7 +150,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ArrayBindingPattern,
-          this.configuration.ArrayBindingPatternDescription
+          this.configuration.ArrayBindingPatternDescription,
         );
         break;
 
@@ -183,7 +158,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ArrayLiteralExpression,
-          this.configuration.ArrayLiteralExpressionDescription
+          this.configuration.ArrayLiteralExpressionDescription,
         );
         break;
 
@@ -192,15 +167,14 @@ export class TreeWalker {
           node,
           this.configuration.ArrowFunction,
           this.configuration.ArrowFunctionDescription,
-          this.configuration.MetricsForArrowFunctionsToggled
+          this.configuration.MetricsForArrowFunctionsToggled,
         );
         break;
 
       case SyntaxKind.BinaryExpression:
         let binaryExpression = <BinaryExpression>node;
         if (
-          binaryExpression.operatorToken.kind ==
-            SyntaxKind.AmpersandAmpersandToken ||
+          binaryExpression.operatorToken.kind == SyntaxKind.AmpersandAmpersandToken ||
           binaryExpression.operatorToken.kind == SyntaxKind.AmpersandToken ||
           binaryExpression.operatorToken.kind == SyntaxKind.BarBarToken ||
           binaryExpression.operatorToken.kind == SyntaxKind.BarToken
@@ -208,7 +182,7 @@ export class TreeWalker {
           generatedLens = this.visitor.visit(
             node,
             this.configuration.BinaryExpression,
-            this.configuration.BinaryExpressionDescription
+            this.configuration.BinaryExpressionDescription,
           );
         }
         break;
@@ -217,7 +191,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.BindingElement,
-          this.configuration.BindingElementDescription
+          this.configuration.BindingElementDescription,
         );
         break;
 
@@ -225,7 +199,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Block,
-          this.configuration.BlockDescription
+          this.configuration.BlockDescription,
         );
         break;
 
@@ -233,7 +207,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.BreakStatement,
-          this.configuration.BreakStatementDescription
+          this.configuration.BreakStatementDescription,
         );
         break;
 
@@ -243,21 +217,14 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CallExpression,
-          this.configuration.CallExpressionDescription
+          this.configuration.CallExpressionDescription,
         );
-        if (
-          generatedLens &&
-          expression &&
-          expression.kind == SyntaxKind.Identifier
-        ) {
+        if (generatedLens && expression && expression.kind == SyntaxKind.Identifier) {
           const functionName = (expression as Identifier).text;
-          const ignoredFunctionNames =
-            this.configuration.IgnoredFunctionNames || [];
+          const ignoredFunctionNames = this.configuration.IgnoredFunctionNames || [];
           if (ignoredFunctionNames.includes(functionName)) {
             callExpression.arguments.forEach(
-              (argument) =>
-                ((argument as CodeMetricsTsExpression).__code_metrics_ignore =
-                  true)
+              (argument) => ((argument as CodeMetricsTsExpression).__code_metrics_ignore = true),
             );
           }
         }
@@ -267,7 +234,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CallSignature,
-          this.configuration.CallSignatureDescription
+          this.configuration.CallSignatureDescription,
         );
         break;
 
@@ -275,7 +242,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CaseClause,
-          this.configuration.CaseClauseDescription
+          this.configuration.CaseClauseDescription,
         );
         break;
 
@@ -284,7 +251,7 @@ export class TreeWalker {
           node,
           this.configuration.ClassDeclaration,
           this.configuration.ClassDeclarationDescription,
-          this.configuration.MetricsForClassDeclarationsToggled
+          this.configuration.MetricsForClassDeclarationsToggled,
         );
         break;
 
@@ -292,7 +259,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.CatchClause,
-          this.configuration.CatchClauseDescription
+          this.configuration.CatchClauseDescription,
         );
         break;
 
@@ -300,7 +267,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ConditionalExpression,
-          this.configuration.ConditionalExpressionDescription
+          this.configuration.ConditionalExpressionDescription,
         );
         break;
 
@@ -309,7 +276,7 @@ export class TreeWalker {
           node,
           this.configuration.Constructor,
           this.configuration.ConstructorDescription,
-          this.configuration.MetricsForConstructorsToggled
+          this.configuration.MetricsForConstructorsToggled,
         );
         break;
 
@@ -317,7 +284,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ConstructorType,
-          this.configuration.ConstructorTypeDescription
+          this.configuration.ConstructorTypeDescription,
         );
         break;
 
@@ -325,7 +292,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ContinueStatement,
-          this.configuration.ContinueStatementDescription
+          this.configuration.ContinueStatementDescription,
         );
         break;
 
@@ -333,7 +300,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DebuggerStatement,
-          this.configuration.DebuggerStatementDescription
+          this.configuration.DebuggerStatementDescription,
         );
         break;
 
@@ -341,7 +308,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DefaultClause,
-          this.configuration.DefaultClauseDescription
+          this.configuration.DefaultClauseDescription,
         );
         break;
 
@@ -349,7 +316,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.DoStatement,
-          this.configuration.DoStatementDescription
+          this.configuration.DoStatementDescription,
         );
         break;
 
@@ -357,7 +324,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ElementAccessExpression,
-          this.configuration.ElementAccessExpressionDescription
+          this.configuration.ElementAccessExpressionDescription,
         );
         break;
 
@@ -366,7 +333,7 @@ export class TreeWalker {
           node,
           this.configuration.EnumDeclaration,
           this.configuration.EnumDeclarationDescription,
-          this.configuration.MetricsForEnumDeclarationsToggled
+          this.configuration.MetricsForEnumDeclarationsToggled,
         );
         break;
 
@@ -374,7 +341,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ExportAssignment,
-          this.configuration.ExportAssignmentDescription
+          this.configuration.ExportAssignmentDescription,
         );
         break;
 
@@ -382,7 +349,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ExpressionStatement,
-          this.configuration.ExportAssignmentDescription
+          this.configuration.ExportAssignmentDescription,
         );
         break;
 
@@ -390,7 +357,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForStatement,
-          this.configuration.ForStatementDescription
+          this.configuration.ForStatementDescription,
         );
         break;
 
@@ -398,7 +365,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForInStatement,
-          this.configuration.ForInStatementDescription
+          this.configuration.ForInStatementDescription,
         );
         break;
 
@@ -406,7 +373,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ForOfStatement,
-          this.configuration.ForOfStatementDescription
+          this.configuration.ForOfStatementDescription,
         );
         break;
 
@@ -415,7 +382,7 @@ export class TreeWalker {
           node,
           this.configuration.FunctionDeclaration,
           this.configuration.FunctionDeclarationDescription,
-          this.configuration.MetricsForFunctionDeclarationsToggled
+          this.configuration.MetricsForFunctionDeclarationsToggled,
         );
         break;
 
@@ -424,7 +391,7 @@ export class TreeWalker {
           node,
           this.configuration.FunctionExpression,
           this.configuration.FunctionExpressionDescription,
-          this.configuration.MetricsForFunctionExpressionsToggled
+          this.configuration.MetricsForFunctionExpressionsToggled,
         );
         break;
 
@@ -432,7 +399,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.FunctionType,
-          this.configuration.FunctionTypeDescription
+          this.configuration.FunctionTypeDescription,
         );
         break;
 
@@ -441,7 +408,7 @@ export class TreeWalker {
           node,
           this.configuration.GetAccessor,
           this.configuration.GetAccessorDescription,
-          this.configuration.MetricsForFunctionExpressionsToggled
+          this.configuration.MetricsForFunctionExpressionsToggled,
         );
         break;
 
@@ -449,7 +416,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Identifier,
-          this.configuration.IdentifierDescription
+          this.configuration.IdentifierDescription,
         );
         break;
 
@@ -459,13 +426,13 @@ export class TreeWalker {
           generatedLens = this.visitor.visit(
             ifNode,
             this.configuration.IfWithElseStatement,
-            this.configuration.IfWithElseStatementDescription
+            this.configuration.IfWithElseStatementDescription,
           );
         } else {
           generatedLens = this.visitor.visit(
             ifNode,
             this.configuration.IfStatement,
-            this.configuration.IfStatementDescription
+            this.configuration.IfStatementDescription,
           );
         }
         break;
@@ -474,7 +441,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ImportDeclaration,
-          this.configuration.ImportDeclarationDescription
+          this.configuration.ImportDeclarationDescription,
         );
         break;
 
@@ -482,7 +449,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ImportEqualsDeclaration,
-          this.configuration.ImportEqualsDeclarationDescription
+          this.configuration.ImportEqualsDeclarationDescription,
         );
         break;
 
@@ -490,7 +457,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.IndexSignature,
-          this.configuration.IndexSignatureDescription
+          this.configuration.IndexSignatureDescription,
         );
         break;
 
@@ -498,7 +465,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.InterfaceDeclaration,
-          this.configuration.InterfaceDeclarationDescription
+          this.configuration.InterfaceDeclarationDescription,
         );
         break;
 
@@ -506,7 +473,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.JsxElement,
-          this.configuration.JsxElementDescription
+          this.configuration.JsxElementDescription,
         );
         break;
 
@@ -514,7 +481,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.JsxSelfClosingElement,
-          this.configuration.JsxSelfClosingElementDescription
+          this.configuration.JsxSelfClosingElementDescription,
         );
         break;
 
@@ -522,7 +489,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.LabeledStatement,
-          this.configuration.LabeledStatementDescription
+          this.configuration.LabeledStatementDescription,
         );
         break;
 
@@ -531,7 +498,7 @@ export class TreeWalker {
           node,
           this.configuration.MethodDeclaration,
           this.configuration.MethodDeclarationDescription,
-          this.configuration.MetricsForMethodDeclarationsToggled
+          this.configuration.MetricsForMethodDeclarationsToggled,
         );
         break;
 
@@ -539,7 +506,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.MethodSignature,
-          this.configuration.MethodSignatureDescription
+          this.configuration.MethodSignatureDescription,
         );
         break;
 
@@ -547,7 +514,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ModuleDeclaration,
-          this.configuration.ModuleDeclarationDescription
+          this.configuration.ModuleDeclarationDescription,
         );
         break;
 
@@ -555,7 +522,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NamedImports,
-          this.configuration.NamedImportsDescription
+          this.configuration.NamedImportsDescription,
         );
         break;
 
@@ -563,7 +530,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NamespaceImport,
-          this.configuration.NamespaceImportDescription
+          this.configuration.NamespaceImportDescription,
         );
         break;
 
@@ -571,7 +538,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.NewExpression,
-          this.configuration.NewExpressionDescription
+          this.configuration.NewExpressionDescription,
         );
         break;
 
@@ -579,7 +546,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ObjectBindingPattern,
-          this.configuration.ObjectBindingPatternDescription
+          this.configuration.ObjectBindingPatternDescription,
         );
         break;
 
@@ -587,7 +554,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ObjectLiteralExpression,
-          this.configuration.ObjectLiteralExpressionDescription
+          this.configuration.ObjectLiteralExpressionDescription,
         );
         break;
 
@@ -595,7 +562,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.Parameter,
-          this.configuration.ParameterDescription
+          this.configuration.ParameterDescription,
         );
         break;
 
@@ -603,7 +570,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PostfixUnaryExpression,
-          this.configuration.PostfixUnaryExpressionDescription
+          this.configuration.PostfixUnaryExpressionDescription,
         );
         break;
 
@@ -611,7 +578,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PrefixUnaryExpression,
-          this.configuration.PrefixUnaryExpressionDescription
+          this.configuration.PrefixUnaryExpressionDescription,
         );
         break;
 
@@ -619,7 +586,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyAccessExpression,
-          this.configuration.PropertyAccessExpressionDescription
+          this.configuration.PropertyAccessExpressionDescription,
         );
         break;
 
@@ -627,7 +594,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyAssignment,
-          this.configuration.PropertyAssignmentDescription
+          this.configuration.PropertyAssignmentDescription,
         );
         break;
 
@@ -635,7 +602,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertyDeclaration,
-          this.configuration.PropertyDeclarationDescription
+          this.configuration.PropertyDeclarationDescription,
         );
         break;
 
@@ -643,7 +610,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.PropertySignature,
-          this.configuration.PropertySignatureDescription
+          this.configuration.PropertySignatureDescription,
         );
         break;
 
@@ -651,7 +618,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.RegularExpressionLiteral,
-          this.configuration.RegularExpressionLiteralDescription
+          this.configuration.RegularExpressionLiteralDescription,
         );
         break;
 
@@ -659,7 +626,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ReturnStatement,
-          this.configuration.ReturnStatementDescription
+          this.configuration.ReturnStatementDescription,
         );
         break;
 
@@ -668,7 +635,7 @@ export class TreeWalker {
           node,
           this.configuration.SetAccessor,
           this.configuration.SetAccessorDescription,
-          this.configuration.MetricsForFunctionExpressionsToggled
+          this.configuration.MetricsForFunctionExpressionsToggled,
         );
         break;
 
@@ -676,7 +643,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.SourceFile,
-          this.configuration.SourceFileDescription
+          this.configuration.SourceFileDescription,
         );
         break;
 
@@ -684,7 +651,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.StringLiteral,
-          this.configuration.StringLiteralDescription
+          this.configuration.StringLiteralDescription,
         );
         break;
 
@@ -692,7 +659,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.SwitchStatement,
-          this.configuration.SwitchStatementDescription
+          this.configuration.SwitchStatementDescription,
         );
         break;
 
@@ -700,7 +667,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TemplateExpression,
-          this.configuration.TemplateExpressionDescription
+          this.configuration.TemplateExpressionDescription,
         );
         break;
 
@@ -708,7 +675,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.ThrowStatement,
-          this.configuration.ThrowStatementDescription
+          this.configuration.ThrowStatementDescription,
         );
         break;
 
@@ -716,7 +683,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TryStatement,
-          this.configuration.TryStatementDescription
+          this.configuration.TryStatementDescription,
         );
         break;
 
@@ -724,7 +691,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeAssertionExpression,
-          this.configuration.TypeAssertionExpressionDescription
+          this.configuration.TypeAssertionExpressionDescription,
         );
         break;
 
@@ -732,7 +699,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeLiteral,
-          this.configuration.TypeLiteralDescription
+          this.configuration.TypeLiteralDescription,
         );
         break;
 
@@ -740,7 +707,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.TypeReference,
-          this.configuration.TypeReferenceDescription
+          this.configuration.TypeReferenceDescription,
         );
         break;
 
@@ -748,7 +715,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.VariableDeclaration,
-          this.configuration.VariableDeclarationDescription
+          this.configuration.VariableDeclarationDescription,
         );
         break;
 
@@ -756,7 +723,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.VariableStatement,
-          this.configuration.VariableStatementDescription
+          this.configuration.VariableStatementDescription,
         );
         break;
 
@@ -764,7 +731,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.WhileStatement,
-          this.configuration.WhileStatementDescription
+          this.configuration.WhileStatementDescription,
         );
         break;
 
@@ -772,7 +739,7 @@ export class TreeWalker {
         generatedLens = this.visitor.visit(
           node,
           this.configuration.WithStatement,
-          this.configuration.WithStatementDescription
+          this.configuration.WithStatementDescription,
         );
         break;
 
@@ -796,7 +763,7 @@ export class TreeWalker {
       "Collector",
       false,
       false,
-      "SUM"
+      "SUM",
     );
     this.visitNode(node, result);
     return result;

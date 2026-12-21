@@ -1,7 +1,4 @@
-import {
-  IMetricsConfiguration,
-  MetricsConfiguration,
-} from "./MetricsConfiguration";
+import { IMetricsConfiguration, MetricsConfiguration } from "./MetricsConfiguration";
 
 export type CollectorType = "SUM" | "MAX";
 
@@ -45,7 +42,7 @@ export class MetricsModel implements IMetricsModel {
     description: string,
     trim: boolean,
     visible: boolean,
-    collectorType: CollectorType
+    collectorType: CollectorType,
   ) {
     this.start = start;
     this.end = end;
@@ -77,24 +74,19 @@ export class MetricsModel implements IMetricsModel {
   public getCollectedComplexity(): number {
     if (this.collectorType === "MAX") {
       return (
-        this.children.reduce(
-          (acc, current) => Math.max(acc, current.getCollectedComplexity()),
-          0
-        ) + this.complexity
+        this.children.reduce((acc, current) => Math.max(acc, current.getCollectedComplexity()), 0) +
+        this.complexity
       );
     } else {
       return this.children.reduce(
         (acc, current) => acc + current.getCollectedComplexity(),
-        this.complexity
+        this.complexity,
       );
     }
   }
 
   public toLogString(level: string): string {
-    var complexity = this.pad(
-      this.roundComplexity(this.getCollectedComplexity()) + "",
-      5
-    );
+    var complexity = this.pad(this.roundComplexity(this.getCollectedComplexity()) + "", 5);
     var line = this.pad(this.line + "");
     var column = this.pad(this.column + "");
 
@@ -141,7 +133,7 @@ export class MetricsModel implements IMetricsModel {
           " in Ln " +
           item.line +
           ", Col " +
-          item.column
+          item.column,
       )
       .reduce((item1, item2) => item1 + item2);
   }
@@ -157,7 +149,7 @@ export class MetricsModel implements IMetricsModel {
       this.description,
       false,
       this.visible,
-      this.collectorType
+      this.collectorType,
     );
     if (deepClone) {
       model.children = this.children.map(function (item) {

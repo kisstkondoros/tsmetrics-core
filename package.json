@@ -2,37 +2,16 @@
   "name": "tsmetrics-core",
   "version": "1.4.1",
   "description": "Computes complexity in TypeScript / JavaScript files.",
-  "scripts": {
-    "build": "tsdown",
-    "check": "oxlint --type-aware --type-check",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "test": "vitest",
-    "coverage": "vitest run --coverage"
-  },
+  "keywords": [
+    "javascript",
+    "metrics",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "Tamas Kiss",
   "repository": {
     "type": "git",
     "url": "git://github.com/kisstkondoros/tsmetrics-core.git"
-  },
-  "keywords": [
-    "javascript",
-    "typescript",
-    "metrics"
-  ],
-  "author": "Tamas Kiss",
-  "license": "MIT",
-  "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "^5.1.2",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
-    "tsdown": "^0.23.10",
-    "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
-  },
-  "peerDependencies": {
-    "typescript": "^7.1.2"
   },
   "main": "lib/index.cjs",
   "module": "lib/index.mjs",
@@ -48,5 +27,26 @@
         "default": "./lib/index.cjs"
       }
     }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check": "oxlint --type-aware --type-check",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "typescript": "^7.1.2"
   }
 }
