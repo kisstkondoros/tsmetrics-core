@@ -1,4 +1,7 @@
-import { IMetricsConfiguration } from "./MetricsConfiguration";
+import {
+  IMetricsConfiguration,
+  MetricsConfiguration,
+} from "./MetricsConfiguration";
 
 export type CollectorType = "SUM" | "MAX";
 
@@ -56,7 +59,7 @@ export class MetricsModel implements IMetricsModel {
     this.storeText(text, trim);
   }
 
-  private storeText(text, trim) {
+  private storeText(text: string, trim: boolean) {
     if (trim) {
       var lineFeedIndex = this.text.indexOf("\r");
       lineFeedIndex = lineFeedIndex < 0 ? this.text.length : lineFeedIndex + 1;
@@ -99,24 +102,25 @@ export class MetricsModel implements IMetricsModel {
   }
 
   private pad(str: string, lenghtToFit: number = 4): string {
-    var pad = new Array(lenghtToFit).join(" ");
+    const pad = " ".repeat(Math.max(0, lenghtToFit - 1));
     return pad.substring(0, Math.max(0, pad.length - str.length)) + str;
   }
 
   public toString(settings: IMetricsConfiguration): string {
+    const resolved = { ...MetricsConfiguration, ...settings };
     let complexitySum: number = this.getCollectedComplexity();
     let instruction: string = "";
-    if (complexitySum > settings.ComplexityLevelExtreme) {
-      instruction = settings.ComplexityLevelExtremeDescription;
-    } else if (complexitySum > settings.ComplexityLevelHigh) {
-      instruction = settings.ComplexityLevelHighDescription;
-    } else if (complexitySum > settings.ComplexityLevelNormal) {
-      instruction = settings.ComplexityLevelNormalDescription;
-    } else if (complexitySum > settings.ComplexityLevelLow) {
-      instruction = settings.ComplexityLevelLowDescription;
+    if (complexitySum > resolved.ComplexityLevelExtreme) {
+      instruction = resolved.ComplexityLevelExtremeDescription;
+    } else if (complexitySum > resolved.ComplexityLevelHigh) {
+      instruction = resolved.ComplexityLevelHighDescription;
+    } else if (complexitySum > resolved.ComplexityLevelNormal) {
+      instruction = resolved.ComplexityLevelNormalDescription;
+    } else if (complexitySum > resolved.ComplexityLevelLow) {
+      instruction = resolved.ComplexityLevelLowDescription;
     }
-    let template = settings.ComplexityTemplate + "";
-    if (!settings.ComplexityTemplate || template.trim().length == 0) {
+    let template = resolved.ComplexityTemplate + "";
+    if (!resolved.ComplexityTemplate || template.trim().length == 0) {
       template = "Complexity is {0} {1}";
     }
 

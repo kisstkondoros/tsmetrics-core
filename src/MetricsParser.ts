@@ -12,7 +12,10 @@ import {
 } from "typescript/ast";
 
 import { MetricsModel, IMetricsModel, CollectorType } from "./MetricsModel";
-import { IMetricsConfiguration } from "./MetricsConfiguration";
+import {
+  IMetricsConfiguration,
+  MetricsConfiguration,
+} from "./MetricsConfiguration";
 
 interface CodeMetricsTsExpression {
   __code_metrics_ignore?: boolean;
@@ -91,7 +94,7 @@ export interface IMetricsVisitor {
 
 class MetricsVisitor implements IMetricsVisitor {
   sourceFile: SourceFile;
-  public currentModel: MetricsModel;
+  public currentModel!: MetricsModel;
   constructor(sourceFile: SourceFile) {
     this.sourceFile = sourceFile;
   }
@@ -99,7 +102,7 @@ class MetricsVisitor implements IMetricsVisitor {
     node: Node,
     complexity: number,
     description: string,
-    visible?: boolean
+    visible: boolean = false
   ): MetricsModel {
     const start = node.getStart(this.sourceFile);
     let { line, character } = this.sourceFile.getLineAndCharacterOfPosition(
@@ -124,18 +127,25 @@ class MetricsVisitor implements IMetricsVisitor {
   }
 }
 
+type ResolvedMetricsConfiguration = Omit<
+  typeof MetricsConfiguration,
+  "IgnoredFunctionNames"
+> & {
+  IgnoredFunctionNames?: string[] | null;
+};
+
 export class TreeWalker {
   visitor: IMetricsVisitor;
-  configuration: IMetricsConfiguration;
+  configuration: ResolvedMetricsConfiguration;
 
   constructor(visitor: IMetricsVisitor, configuration: IMetricsConfiguration) {
     this.visitor = visitor;
-    this.configuration = configuration;
+    this.configuration = { ...MetricsConfiguration, ...configuration };
   }
 
   protected visitNode(node: Node, parent: MetricsModel) {
     this.visitor.currentModel = parent;
-    let generatedLens: MetricsModel = this.getLens(node);
+    let generatedLens = this.getLens(node);
     if (
       generatedLens &&
       (node as CodeMetricsTsExpression).__code_metrics_ignore
@@ -150,8 +160,8 @@ export class TreeWalker {
     this.walkChildren(node, updatedParent);
   }
 
-  protected getLens(node: Node): MetricsModel {
-    let generatedLens: MetricsModel;
+  protected getLens(node: Node): MetricsModel | undefined {
+    let generatedLens: MetricsModel | undefined;
     switch (node.kind) {
       case SyntaxKind.AnyKeyword:
         generatedLens = this.visitor.visit(

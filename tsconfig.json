@@ -8,7 +8,7 @@
     "declaration": true,
     "rootDir": "src",
     "types": ["node"],
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true
   },
   "include": ["src"],

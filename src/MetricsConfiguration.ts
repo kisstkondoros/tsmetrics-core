@@ -1,5 +1,5 @@
 export const MetricsConfiguration = {
-  IgnoredFunctionNames: [],
+  IgnoredFunctionNames: [] as string[],
   MetricsForClassDeclarationsToggled: true,
   MetricsForConstructorsToggled: true,
   MetricsForEnumDeclarationsToggled: true,
@@ -163,4 +163,9 @@ export const MetricsConfiguration = {
   WithStatementDescription: "With statement",
 };
 
-export type IMetricsConfiguration = Partial<typeof MetricsConfiguration>;
+export type IMetricsConfiguration = Omit<
+  Partial<typeof MetricsConfiguration>,
+  "IgnoredFunctionNames"
+> & {
+  IgnoredFunctionNames?: string[] | null;
+};
