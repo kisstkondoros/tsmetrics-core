@@ -175,14 +175,21 @@ export class TreeWalker {
         let binaryExpression = <BinaryExpression>node;
         if (
           binaryExpression.operatorToken.kind == SyntaxKind.AmpersandAmpersandToken ||
-          binaryExpression.operatorToken.kind == SyntaxKind.AmpersandToken ||
-          binaryExpression.operatorToken.kind == SyntaxKind.BarBarToken ||
-          binaryExpression.operatorToken.kind == SyntaxKind.BarToken
+          binaryExpression.operatorToken.kind == SyntaxKind.BarBarToken
         ) {
           generatedLens = this.visitor.visit(
             node,
             this.configuration.BinaryExpression,
             this.configuration.BinaryExpressionDescription,
+          );
+        } else if (
+          binaryExpression.operatorToken.kind == SyntaxKind.AmpersandToken ||
+          binaryExpression.operatorToken.kind == SyntaxKind.BarToken
+        ) {
+          generatedLens = this.visitor.visit(
+            node,
+            this.configuration.BitwiseOperationExpression,
+            this.configuration.BitwiseOperationExpressionDescription,
           );
         }
         break;

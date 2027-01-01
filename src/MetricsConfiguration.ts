@@ -27,6 +27,8 @@ export const MetricsConfiguration = {
   ArrowFunctionDescription: "Arrow function",
   BinaryExpression: 1,
   BinaryExpressionDescription: "Binary expression",
+  BitwiseOperationExpression: 1,
+  BitwiseOperationExpressionDescription: "Bitwise operation expression",
   BindingElement: 0,
   BindingElementDescription: "Binding element",
   Block: 0,
