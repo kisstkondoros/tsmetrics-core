@@ -155,6 +155,8 @@ export const MetricsConfiguration = {
   TypeLiteralDescription: "Type literal",
   TypeReference: 0,
   TypeReferenceDescription: "Type reference",
+  QuestionQuestionExpression: 1,
+  QuestionQuestionExpressionDescription: "Nullish coalescing",
   VariableDeclaration: 0,
   VariableDeclarationDescription: "Variable declaration",
   VariableStatement: 0,
