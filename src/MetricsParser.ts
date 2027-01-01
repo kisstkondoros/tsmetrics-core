@@ -191,15 +191,16 @@ export class TreeWalker {
             this.configuration.BitwiseOperationExpression,
             this.configuration.BitwiseOperationExpressionDescription,
           );
-        } else if (binaryExpression.operatorToken.kind == SyntaxKind.QuestionQuestionToken) {
-          generatedLens = this.visitor.visit(
-            node,
-            this.configuration.QuestionQuestionExpression,
-            this.configuration.QuestionQuestionExpressionDescription,
-          );
         }
         break;
-
+      case SyntaxKind.QuestionQuestionEqualsToken:
+      case SyntaxKind.QuestionQuestionToken:
+        generatedLens = this.visitor.visit(
+          node,
+          this.configuration.QuestionQuestionExpression,
+          this.configuration.QuestionQuestionExpressionDescription,
+        );
+        break;
       case SyntaxKind.BindingElement:
         generatedLens = this.visitor.visit(
           node,
